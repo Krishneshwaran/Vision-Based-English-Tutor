@@ -1,8 +1,9 @@
 import cv2
 import numpy as np
 import time
-from embeddings import FaceEmbedding
-from db_manager import FaceDatabase
+from face.embeddings import FaceEmbedding
+from face.db_manager import FaceDatabase
+
 
 class FaceDetector:
     def __init__(self):

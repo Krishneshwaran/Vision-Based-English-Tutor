@@ -9,8 +9,8 @@ createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Navigate to="/user/guest" replace />} />
-        <Route path="/user/:id" element={<App><UserPage/></App>} />
+        <Route path="/" element={<App />} />
+        <Route path="/user/:id" element={<UserPage />} />
       </Routes>
     </BrowserRouter>
   </React.StrictMode>
