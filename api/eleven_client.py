@@ -8,6 +8,12 @@ from pydub.playback import play
 
 ELEVEN_API_KEY = 'sk_48104dfe91bd4b36d0276aa80ea9d9c0bf9d0cbc3e7ca302'
 VOICE_ID = 'JkpEM0J2p7DL32VXnieS'  # optional default
+ELEVEN_BASE = 'https://api.elevenlabs.io/v1'
+HEADERS = {
+    "Accept": "audio/mpeg",
+    "Content-Type": "application/json",
+    "xi-api-key": ELEVEN_API_KEY
+}
 
 # Emotion tags
 AUDIO_TAGS = {

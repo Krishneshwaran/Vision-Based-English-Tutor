@@ -41,8 +41,26 @@ export default function Practice(){
 
   function playTts(){
     if(!ttsUrl) return;
-    const a = new Audio(ttsUrl);
-    a.play();
+    try {
+      // Construct full URL for audio file
+      const audioUrl = ttsUrl.startsWith('http') ? ttsUrl : `http://localhost:8000${ttsUrl}`;
+      const audio = new Audio(audioUrl);
+      
+      audio.onerror = (error) => {
+        console.error('Audio playback error:', error);
+        console.error('Failed to load audio from:', audioUrl);
+      };
+      
+      audio.onloadstart = () => {
+        console.log('Loading audio from:', audioUrl);
+      };
+      
+      audio.play().catch(error => {
+        console.error('Error playing audio:', error);
+      });
+    } catch (error) {
+      console.error('Error in playTts:', error);
+    }
   }
 
   async function startRecording(){

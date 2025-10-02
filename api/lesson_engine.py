@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime
 from difflib import SequenceMatcher
 from typing import Dict
-from api.eleven_client import tts_synthesize_bytes
+from api.eleven_client import tts_synthesize
 
 LESSONS_FILE = Path("lessons.json")
 
@@ -66,14 +66,14 @@ async def next_prompt(session_id: str):
         return {"done": True}
     item = session["items"][idx]
     text = item.get("prompt") or item.get("example") or ""
-    # synthesize via ElevenLabs — returns bytes (mp3)
-    audio_bytes = await tts_synthesize_bytes(text)
-    # save audio to static folder
+    # synthesize via ElevenLabs — returns file path (mp3)
     out_dir = Path("static/tts") / session_id
     out_dir.mkdir(parents=True, exist_ok=True)
     fname = f"{uuid.uuid4().hex}.mp3"
-    out_path = out_dir / fname
-    out_path.write_bytes(audio_bytes)
+    temp_path = out_dir / fname
+    
+    # Call tts_synthesize with the target path
+    tts_synthesize(text, out_file=str(temp_path))
     web_path = f"/static/tts/{session_id}/{fname}"
     return {"done": False, "item": item, "prompt_text": text, "tts_url": web_path}
 
