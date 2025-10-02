@@ -175,26 +175,17 @@ class FaceRecognitionSystem:
 def main():
     system = FaceRecognitionSystem(similarity_threshold=0.55)
     
-    while True:
-        print("\n" + "="*60)
-        print(" FACE RECOGNITION SYSTEM - DETECTION MODE")
-        print("="*60)
-        print("1. Live Face Recognition (webcam)")
-        print("2. List all registered users")
-        print("3. Exit")
-        print("="*60)
-        
-        choice = input("\nSelect option: ").strip()
-        
-        if choice == '1':
-            system.recognize_face_live()
-        elif choice == '2':
-            system.list_users()
-        elif choice == '3':
-            system.close()
-            break
-        else:
-            print("Invalid option. Please try again.")
+    print("\n" + "="*60)
+    print(" FACE RECOGNITION SYSTEM - DETECTION MODE")
+    print("="*60)
+    print("Starting Live Face Recognition...")
+    print("Press 'q' to quit when in camera view")
+    print("="*60)
+    
+    # Directly start live face recognition
+    system.recognize_face_live()
+    
+    system.close()
 
 
 if __name__ == "__main__":
