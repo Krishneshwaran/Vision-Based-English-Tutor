@@ -20,7 +20,7 @@ export default function UserPage(){
     // Try to fetch user profile from backend API. Fallback to name from URL.
     async function fetchUser(){
       try{
-        const res = await fetch(`/api/users/${encodeURIComponent(id)}`)
+        const res = await fetch(`http://localhost:8000/api/users/${encodeURIComponent(id)}`)
         if(res.ok){
           const data = await res.json()
           setUser(data)
@@ -39,7 +39,8 @@ export default function UserPage(){
   if(loading) return <div className="p-8">Loading...</div>
 
   return (
-    <div className="space-y-6">
+    <div className="min-h-screen bg-gray-50 p-8">
+      <div className="max-w-4xl mx-auto space-y-6">
       <div className="bg-white p-6 rounded-lg shadow-sm flex items-center gap-6">
         <img src={user?.face_image_path || 'https://via.placeholder.com/96'} alt="avatar" className="w-24 h-24 rounded-full object-cover" />
         <div>
@@ -77,6 +78,7 @@ export default function UserPage(){
         </ul>
       </section>
 
+      </div>
     </div>
   )
 }
