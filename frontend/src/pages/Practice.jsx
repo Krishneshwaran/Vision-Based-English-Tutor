@@ -17,7 +17,7 @@ export default function Practice(){
     const res = await fetch("http://localhost:8000/api/session/start", {
       method: "POST",
       headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({ user, module: "vocabulary" })
+      body: JSON.stringify({ user, module: "phonetics" })
     });
     const data = await res.json();
     setSessionId(data.session_id);

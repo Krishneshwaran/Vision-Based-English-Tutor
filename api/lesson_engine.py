@@ -12,10 +12,6 @@ LESSONS_FILE = Path("lessons.json")
 if not LESSONS_FILE.exists():
     # minimal fallback lessons (you can replace with the richer JSON later)
     LESSONS = {
-        "vocabulary": [
-            {"id":"vocab_apple","type":"vocab","prompt":"Apple","example":"This is an apple."},
-            {"id":"vocab_book","type":"vocab","prompt":"Book","example":"I read a book."}
-        ],
         "phonetics":[
             {"id":"phon_a","type":"phonetics","prompt":"The sound of A as in apple","example":"Apple"},
             {"id":"phon_min_pair","type":"phonetics","prompt":"Ship and sheep","example":"ship - sheep"}
@@ -42,7 +38,7 @@ SESSIONS: Dict[str, dict] = {}
 def _similarity(a: str, b: str) -> float:
     return SequenceMatcher(None, a.lower().strip(), b.lower().strip()).ratio()
 
-def start_session(user: str, module: str = "vocabulary") -> dict:
+def start_session(user: str, module: str = "phonetics") -> dict:
     sid = uuid.uuid4().hex
     items = LESSONS.get(module, [])
     session = {

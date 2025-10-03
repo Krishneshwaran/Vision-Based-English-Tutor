@@ -121,7 +121,7 @@ def update_last_seen(name: str):
 # ----------------------------
 class StartSessionRequest(BaseModel):
     user: str = "guest"
-    module: str = "vocabulary"
+    module: str = "phonetics"
 
 @app.post("/api/session/start")
 async def api_start(req: StartSessionRequest):
