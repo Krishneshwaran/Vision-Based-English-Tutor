@@ -1,37 +1,35 @@
-// src/App.jsx
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState } from 'react'
+import reactLogo from './assets/react.svg'
+import viteLogo from '/vite.svg'
+import './App.css'
 
-export default function App() {
-  const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-
-  const startScan = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("http://localhost:8000/api/facial_scan");
-      const data = await res.json();
-      
-      if (data.status === "success" && data.user) {
-        // Navigate to User page with the recognized username
-        navigate(`/user/${encodeURIComponent(data.user)}`);
-      } else {
-        alert("Facial recognition failed. Please try again.");
-      }
-    } catch (error) {
-      console.error("Error during facial scan:", error);
-      alert("An error occurred during facial scan. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
+function App() {
+  const [count, setCount] = useState(0)
 
   return (
-    <div style={{ textAlign: "center", marginTop: "50px" }}>
-      <h1>Welcome to AI Tutor</h1>
-      <button onClick={startScan} disabled={loading}>
-        {loading ? "Scanning..." : "Start Facial Scan"}
-      </button>
-    </div>
-  );
+    <>
+      <div>
+        <a href="https://vite.dev" target="_blank">
+          <img src={viteLogo} className="logo" alt="Vite logo" />
+        </a>
+        <a href="https://react.dev" target="_blank">
+          <img src={reactLogo} className="logo react" alt="React logo" />
+        </a>
+      </div>
+      <h1>Vite + React</h1>
+      <div className="card">
+        <button onClick={() => setCount((count) => count + 1)}>
+          count is {count}
+        </button>
+        <p>
+          Edit <code>src/App.jsx</code> and save to test HMR
+        </p>
+      </div>
+      <p className="read-the-docs">
+        Click on the Vite and React logos to learn more
+      </p>
+    </>
+  )
 }
+
+export default App
