@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 import uvicorn
 from pathlib import Path
+from contextlib import asynccontextmanager
 
 from app.core.config import get_settings
 from app.core.database import connect_to_mongo, close_mongo_connection
@@ -11,10 +12,19 @@ from app.routers import auth, lessons, progress, face_auth
 
 settings = get_settings()
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    await connect_to_mongo()
+    yield
+    # Shutdown
+    await close_mongo_connection()
+
 app = FastAPI(
     title=settings.app_name,
     version=settings.version,
-    debug=settings.debug
+    debug=settings.debug,
+    lifespan=lifespan
 )
 
 # CORS middleware
@@ -41,14 +51,6 @@ app.include_router(auth.router, prefix="/auth", tags=["authentication"])
 app.include_router(face_auth.router, prefix="/face", tags=["face-authentication"])
 app.include_router(lessons.router, prefix="/lessons", tags=["lessons"])
 app.include_router(progress.router, prefix="/progress", tags=["progress"])
-
-@app.on_event("startup")
-async def startup_event():
-    await connect_to_mongo()
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    await close_mongo_connection()
 
 @app.get("/")
 async def root():

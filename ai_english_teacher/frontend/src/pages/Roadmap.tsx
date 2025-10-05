@@ -89,19 +89,21 @@ const Roadmap: React.FC = () => {
         { id: 'nouns_basics', title: 'Nouns - Building Blocks', order: 1 },
         { id: 'pronouns_basics', title: 'Pronouns - Word Replacers', order: 2 },
         { id: 'present_simple', title: 'Present Simple - Daily Routines', order: 3 },
-        { id: 'basic_adjectives', title: 'Adjectives - Descriptive Words', order: 4 }
+        { id: 'numbers_time', title: 'Numbers & Time - Practical Usage', order: 4 }
       ],
       intermediate: [
         { id: 'past_tenses', title: 'Past Tenses - Storytelling', order: 1 },
-        { id: 'present_continuous', title: 'Present Continuous - Current Actions', order: 2 },
-        { id: 'comparative_superlative', title: 'Comparatives & Superlatives', order: 3 },
-        { id: 'conditionals', title: 'Conditionals - If Clauses', order: 4 }
+        { id: 'future_plans', title: 'Future Plans - Making Arrangements', order: 2 },
+        { id: 'giving_directions', title: 'Giving Directions - Navigation', order: 3 },
+        { id: 'food_and_restaurants', title: 'Food & Restaurants - Dining Out', order: 4 },
+        { id: 'travel', title: 'Travel - Journey Vocabulary', order: 5 }
       ],
       advanced: [
-        { id: 'passive_voice', title: 'Passive Voice - Focus on Action', order: 1 },
-        { id: 'reported_speech', title: 'Reported Speech - Indirect Communication', order: 2 },
-        { id: 'complex_structures', title: 'Complex Sentence Structures', order: 3 },
-        { id: 'academic_writing', title: 'Academic Writing - Formal Expression', order: 4 }
+        { id: 'idioms', title: 'Idioms - Figurative Language', order: 1 },
+        { id: 'formal_business_english', title: 'Formal Business English', order: 2 },
+        { id: 'debate_topics', title: 'Debate Topics - Critical Thinking', order: 3 },
+        { id: 'literary_analysis', title: 'Literary Analysis - Text Study', order: 4 },
+        { id: 'passive_voice', title: 'Passive Voice - Advanced Grammar', order: 5 }
       ]
     };
 
@@ -198,6 +200,20 @@ const Roadmap: React.FC = () => {
                   {roadmapData?.completed_modules}/{roadmapData?.total_modules}
                 </p>
               </div>
+              <button
+                onClick={() => navigate('/dashboard')}
+                className="btn-primary"
+              >
+                <Star className="h-4 w-4 mr-2" />
+                View Stats
+              </button>
+              <button
+                onClick={() => navigate('/profile')}
+                className="btn-secondary"
+              >
+                <Trophy className="h-4 w-4 mr-2" />
+                View Profile
+              </button>
               <button
                 onClick={handleLogout}
                 className="btn-secondary bg-red-50 text-red-600 hover:bg-red-100 hover:text-red-700 border-red-200"

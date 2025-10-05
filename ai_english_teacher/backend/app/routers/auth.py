@@ -161,3 +161,137 @@ async def set_user_level(request: Request, level_data: SetLevelRequest):
         raise HTTPException(status_code=404, detail="User not found")
 
     return {"message": "Level set successfully"}
+
+@router.get("/profile")
+async def get_user_profile(request: Request):
+    """Get comprehensive user profile with statistics across all levels"""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Invalid authorization header")
+
+    token = auth_header.split(" ")[1]
+    payload = verify_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    db = await get_database()
+    user = await db.users.find_one({"email": payload["sub"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Define curriculum requirements for each level
+    curriculum_requirements = {
+        "beginner": ["nouns_basics", "pronouns_basics", "present_simple", "numbers_time"],
+        "intermediate": ["past_tenses", "future_plans", "giving_directions", "food_and_restaurants", "travel"],
+        "advanced": ["idioms", "formal_business_english", "debate_topics", "literary_analysis", "passive_voice"]
+    }
+
+    # Get all user level documents
+    user_levels = await db.user_levels.find({"user_id": str(user["_id"])}).to_list(length=None)
+
+    # Calculate statistics
+    profile_stats = {
+        "user_id": str(user["_id"]),
+        "email": user["email"],
+        "name": user.get("name", ""),
+        "current_level": user.get("level", "beginner"),
+        "levels": {},
+        "total_lessons_completed": 0,
+        "total_activities_completed": 0,
+        "overall_progress": 0,
+        "created_at": user.get("created_at"),
+        "last_active": user.get("last_active")
+    }
+
+    level_order = ["beginner", "intermediate", "advanced"]
+    total_levels = len(level_order)
+
+    for level_doc in user_levels:
+        level_name = level_doc["level"]
+        lessons = level_doc.get("lessons", {})
+
+        # Get required topics for this level
+        required_topics = curriculum_requirements.get(level_name, [])
+        total_required_topics = len(required_topics)
+
+        level_stats = {
+            "level_name": level_name,
+            "total_required_topics": total_required_topics,
+            "completed_topics": 0,
+            "total_lessons": len(lessons),
+            "completed_lessons": 0,
+            "total_activities": 0,
+            "completed_activities": 0,
+            "lesson_details": [],
+            "completion_percentage": 0,
+            "topics_progress": {}
+        }
+
+        # Initialize topic progress
+        for topic in required_topics:
+            level_stats["topics_progress"][topic] = {
+                "is_completed": False,
+                "exists": topic in lessons
+            }
+
+        for module_id, lesson_data in lessons.items():
+            lesson_completed = lesson_data.get("is_completed", False)
+            activities = lesson_data.get("activities", [])
+
+            # Update topic progress if this lesson corresponds to a required topic
+            if module_id in level_stats["topics_progress"]:
+                level_stats["topics_progress"][module_id]["is_completed"] = lesson_completed
+
+            lesson_detail = {
+                "module_id": module_id,
+                "title": lesson_data.get("title", f"Lesson {module_id}"),
+                "is_completed": lesson_completed,
+                "completed_at": lesson_data.get("completed_at"),
+                "total_activities": len(activities),
+                "completed_activities": sum(1 for act in activities if act.get("is_completed", False)),
+                "activities": []
+            }
+
+            # Add activity details
+            for i, activity in enumerate(activities):
+                activity_detail = {
+                    "index": i,
+                    "title": activity.get("title", activity.get("question", f"Activity {i+1}")),
+                    "type": activity.get("type", "unknown"),
+                    "is_completed": activity.get("is_completed", False),
+                    "user_input": activity.get("user_input"),
+                    "validation_result": activity.get("validation_result")
+                }
+                lesson_detail["activities"].append(activity_detail)
+
+            level_stats["lesson_details"].append(lesson_detail)
+
+            if lesson_completed:
+                level_stats["completed_lessons"] += 1
+                profile_stats["total_lessons_completed"] += 1
+
+            level_stats["total_activities"] += len(activities)
+            level_stats["completed_activities"] += lesson_detail["completed_activities"]
+            profile_stats["total_activities_completed"] += lesson_detail["completed_activities"]
+
+        # Calculate completed topics
+        level_stats["completed_topics"] = sum(1 for topic in level_stats["topics_progress"].values() if topic["is_completed"])
+
+        # Calculate level completion percentage based on required topics
+        if total_required_topics > 0:
+            level_stats["completion_percentage"] = (level_stats["completed_topics"] / total_required_topics) * 100
+
+        profile_stats["levels"][level_name] = level_stats
+
+    # Calculate overall progress based on curriculum completion
+    completed_levels = 0
+    for level in level_order:
+        if level in profile_stats["levels"]:
+            level_data = profile_stats["levels"][level]
+            if level_data["completed_topics"] == level_data["total_required_topics"]:
+                completed_levels += 1
+
+    if total_levels > 0:
+        profile_stats["overall_progress"] = (completed_levels / total_levels) * 100
+
+    return profile_stats

@@ -13,19 +13,17 @@ export interface Lesson {
   id: string;
   user_id: string;
   level: string;
-  title: string; // Changed from topic to match backend
-  content: {
-    objective: string;
-    vocabulary: string[];
-    grammar_focus: string;
-    explanation: string;
-    examples: string[];
-    dialogue: string;
-    tips: string[];
-  };
+  title: string;
+  content: string; // Concatenated explanation and examples as string
+  definition?: string; // Curriculum lesson definition
+  explanation?: string; // Detailed explanation
+  examples?: string[]; // Example sentences/phrases
+  usage_patterns?: string[]; // Common usage patterns
   activities: Activity[];
   created_at: string;
   is_completed: boolean;
+  module_id?: string; // Curriculum module ID
+  order?: number; // Module order
   audio_urls?: {
     explanation?: string;
     dialogue?: string;
@@ -85,4 +83,56 @@ export interface AuthContextType {
   logout: () => void;
   refreshUser: () => Promise<void>;
   isAuthenticated: boolean;
+}
+
+export interface ActivityDetail {
+  index: number;
+  title: string;
+  type: string;
+  is_completed: boolean;
+  user_input?: string;
+  validation_result?: {
+    is_valid: boolean;
+    feedback: string;
+    validated_at: string;
+  };
+}
+
+export interface LessonDetail {
+  module_id: string;
+  title: string;
+  is_completed: boolean;
+  completed_at?: string;
+  total_activities: number;
+  completed_activities: number;
+  activities: ActivityDetail[];
+}
+
+export interface LevelStats {
+  level_name: string;
+  total_required_topics: number;
+  completed_topics: number;
+  total_lessons: number;
+  completed_lessons: number;
+  total_activities: number;
+  completed_activities: number;
+  lesson_details: LessonDetail[];
+  completion_percentage: number;
+  topics_progress: Record<string, {
+    is_completed: boolean;
+    exists: boolean;
+  }>;
+}
+
+export interface UserProfile {
+  user_id: string;
+  email: string;
+  name: string;
+  current_level: string;
+  levels: Record<string, LevelStats>;
+  total_lessons_completed: number;
+  total_activities_completed: number;
+  overall_progress: number;
+  created_at: string;
+  last_active?: string;
 }

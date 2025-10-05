@@ -5,9 +5,10 @@ import { lessonsAPI, progressAPI } from '../services/api';
 import toast from 'react-hot-toast';
 import { ArrowLeft, Play, Volume2, CheckCircle, X } from 'lucide-react';
 import { Lesson as LessonType, Activity } from '../types';
+import VoiceInput from '../components/VoiceInput';
 
 const Lesson: React.FC = () => {
-  const { logout } = useAuth();
+  const { logout, refreshUser } = useAuth();
   const { lessonId } = useParams<{ lessonId: string }>();
   const navigate = useNavigate();
   const [lesson, setLesson] = useState<LessonType | null>(null);
@@ -144,12 +145,36 @@ const Lesson: React.FC = () => {
 
   const completeLesson = async () => {
     try {
-      await lessonsAPI.completeLesson(lessonId!);
-      toast.success('Lesson completed! 🎉');
-      // Navigate back to roadmap after a short delay
-      setTimeout(() => {
-        navigate('/roadmap');
-      }, 2000);
+      const response = await lessonsAPI.completeLesson(lessonId!);
+
+      // Check for level progression
+      if (response.level_advanced) {
+        toast.success(`🎉 Congratulations! You've advanced to ${response.new_level.charAt(0).toUpperCase() + response.new_level.slice(1)} level!`, {
+          duration: 5000
+        });
+        // Refresh user data to get updated level
+        await refreshUser();
+        // Navigate to dashboard to see new level
+        setTimeout(() => {
+          navigate('/dashboard');
+        }, 3000);
+      } else if (response.level_completed) {
+        toast.success('🎉 Congratulations! You\'ve completed all levels!', {
+          duration: 5000
+        });
+        // Refresh user data
+        await refreshUser();
+        // Navigate to dashboard for final completion
+        setTimeout(() => {
+          navigate('/dashboard');
+        }, 3000);
+      } else {
+        toast.success('Lesson completed! 🎉');
+        // Navigate back to roadmap after a short delay
+        setTimeout(() => {
+          navigate('/roadmap');
+        }, 2000);
+      }
     } catch (error) {
       console.error('Error completing lesson:', error);
       toast.error('Failed to complete lesson');
@@ -204,57 +229,111 @@ const Lesson: React.FC = () => {
       <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Lesson Content */}
         <div className="card mb-8">
-          <h2 className="text-2xl font-semibold text-gray-900 mb-4">Lesson Content</h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-2xl font-semibold text-gray-900">Lesson Content</h2>
+            {lesson.audio_urls && (
+              <button
+                onClick={() => {
+                  // Play all available audio in sequence
+                  const audioPromises = [];
+                  if (lesson.audio_urls!.explanation) {
+                    audioPromises.push(playAudio(`http://localhost:8000${lesson.audio_urls.explanation}`));
+                  }
+                  if (lesson.audio_urls!.examples) {
+                    lesson.audio_urls.examples.forEach((audioUrl, index) => {
+                      setTimeout(() => playAudio(`http://localhost:8000${audioUrl}`), (audioPromises.length + index) * 3000);
+                    });
+                  }
+                }}
+                className="flex items-center px-4 py-2 bg-purple-50 text-purple-600 rounded-md hover:bg-purple-100 transition-colors"
+              >
+                <Volume2 className="h-5 w-5 mr-2" />
+                Listen to Full Lesson
+              </button>
+            )}
+          </div>
 
           <div className="space-y-6">
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Objective</h3>
-              <p className="text-gray-700">{lesson.content.objective}</p>
-            </div>
-
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Vocabulary</h3>
-              <div className="flex flex-wrap gap-2">
-                {lesson.content.vocabulary.map((word, index) => (
-                  <span key={index} className="px-3 py-1 bg-primary-100 text-primary-800 rounded-full text-sm">
-                    {word}
-                  </span>
-                ))}
+            {lesson.definition && (
+              <div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Definition</h3>
+                <p className="text-gray-700">{lesson.definition}</p>
               </div>
-            </div>
+            )}
 
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Explanation</h3>
-              <p className="text-gray-700 mb-3">{lesson.content.explanation}</p>
-              {lesson.audio_urls?.explanation && (
-                <button
-                  onClick={() => playAudio(`http://localhost:8000${lesson.audio_urls.explanation}`)}
-                  className="btn-secondary"
-                >
-                  <Volume2 className="h-4 w-4 mr-2" />
-                  Listen to Explanation
-                </button>
-              )}
-            </div>
+            {lesson.explanation && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-lg font-medium text-gray-900">Explanation</h3>
+                  {lesson.audio_urls?.explanation && (
+                    <button
+                      onClick={() => playAudio(`http://localhost:8000${lesson.audio_urls!.explanation}`)}
+                      className="flex items-center px-3 py-1 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-colors"
+                    >
+                      <Volume2 className="h-4 w-4 mr-1" />
+                      Listen
+                    </button>
+                  )}
+                </div>
+                <p className="text-gray-700 whitespace-pre-line">{lesson.explanation}</p>
+              </div>
+            )}
 
-            <div>
-              <h3 className="text-lg font-medium text-gray-900 mb-2">Examples</h3>
-              <ul className="space-y-2">
-                {lesson.content.examples.map((example, index) => (
-                  <li key={index} className="flex items-center space-x-3">
-                    <span className="text-gray-700">{example}</span>
-                    {lesson.audio_urls?.examples && lesson.audio_urls.examples[index] && (
-                      <button
-                        onClick={() => playAudio(`http://localhost:8000${lesson.audio_urls.examples[index]}`)}
-                        className="text-primary-600 hover:text-primary-700"
-                      >
-                        <Volume2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {lesson.examples && lesson.examples.length > 0 && (
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-lg font-medium text-gray-900">Examples</h3>
+                  {lesson.audio_urls?.examples && lesson.audio_urls.examples.length > 0 && (
+                    <button
+                      onClick={() => {
+                        // Play all example audios in sequence
+                        lesson.audio_urls!.examples!.forEach((audioUrl, index) => {
+                          setTimeout(() => playAudio(`http://localhost:8000${audioUrl}`), index * 2000);
+                        });
+                      }}
+                      className="flex items-center px-3 py-1 bg-green-50 text-green-600 rounded-md hover:bg-green-100 transition-colors"
+                    >
+                      <Volume2 className="h-4 w-4 mr-1" />
+                      Listen to Examples
+                    </button>
+                  )}
+                </div>
+                <ul className="list-disc list-inside space-y-1">
+                  {lesson.examples.map((example, index) => (
+                    <li key={index} className="text-gray-700 flex items-center justify-between">
+                      <span>{example}</span>
+                      {lesson.audio_urls?.examples && lesson.audio_urls.examples[index] && (
+                        <button
+                          onClick={() => playAudio(`http://localhost:8000${lesson.audio_urls!.examples![index]}`)}
+                          className="ml-2 p-1 text-blue-500 hover:text-blue-700 transition-colors"
+                          title="Listen to this example"
+                        >
+                          <Volume2 className="h-3 w-3" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {lesson.usage_patterns && lesson.usage_patterns.length > 0 && (
+              <div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Usage Patterns</h3>
+                <ul className="list-disc list-inside space-y-1">
+                  {lesson.usage_patterns.map((pattern, index) => (
+                    <li key={index} className="text-gray-700">{pattern}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {lesson.content && (
+              <div>
+                <h3 className="text-lg font-medium text-gray-900 mb-2">Content</h3>
+                <p className="text-gray-700 whitespace-pre-line">{lesson.content}</p>
+              </div>
+            )}
           </div>
         </div>
 
@@ -296,9 +375,9 @@ const Lesson: React.FC = () => {
                     <p className="text-sm text-gray-600 mb-2">Fill in the blanks with the correct past tense forms:</p>
                     <div className="bg-gray-50 p-4 rounded-lg">
                       <p className="text-gray-700 mb-3">{currentActivity.text}</p>
-                      <textarea
+                      <VoiceInput
                         value={activityInput}
-                        onChange={(e) => setActivityInput(e.target.value)}
+                        onChange={setActivityInput}
                         placeholder="Write the completed story with correct past tense forms..."
                         className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                         rows={4}
@@ -317,9 +396,9 @@ const Lesson: React.FC = () => {
                         </div>
                       ))}
                     </div>
-                    <textarea
+                    <VoiceInput
                       value={activityInput}
-                      onChange={(e) => setActivityInput(e.target.value)}
+                      onChange={setActivityInput}
                       placeholder="Write the corrected sentences..."
                       className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       rows={6}
@@ -340,9 +419,9 @@ const Lesson: React.FC = () => {
                         </div>
                       ))}
                     </div>
-                    <textarea
+                    <VoiceInput
                       value={activityInput}
-                      onChange={(e) => setActivityInput(e.target.value)}
+                      onChange={setActivityInput}
                       placeholder="Write the sentences in past tense..."
                       className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       rows={6}
@@ -359,9 +438,9 @@ const Lesson: React.FC = () => {
                         <p className="text-green-600 text-sm mt-2">📝 {currentActivity.requirements}</p>
                       )}
                     </div>
-                    <textarea
+                    <VoiceInput
                       value={activityInput}
-                      onChange={(e) => setActivityInput(e.target.value)}
+                      onChange={setActivityInput}
                       placeholder="Continue the story using past simple, past continuous, and past perfect tenses..."
                       className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       rows={8}
@@ -377,9 +456,9 @@ const Lesson: React.FC = () => {
                   'tense_transformation',
                   'story_completion'
                 ].includes(currentActivity.type) && (
-                  <textarea
+                  <VoiceInput
                     value={activityInput}
-                    onChange={(e) => setActivityInput(e.target.value)}
+                    onChange={setActivityInput}
                     placeholder="Enter your answer here..."
                     className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                     rows={4}

@@ -67,7 +67,7 @@ async def generate_lesson(request: Request, module_id: str = None):
 
     # Generate lesson
     try:
-        lesson_data = await ai_lesson_generator.generate_lesson(user["level"], user_progress, module_id)
+        lesson_data = ai_lesson_generator.generate_lesson(user["level"], module_id, user_progress)
     except Exception as e:
         print(f"Lesson generation failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to generate lesson content")
@@ -90,7 +90,7 @@ async def generate_lesson(request: Request, module_id: str = None):
 
     # Generate TTS for lesson content
     try:
-        tts_audio_urls = await tts_service.generate_lesson_audio(lesson_data["content"])
+        tts_audio_urls = await tts_service.generate_lesson_audio(lesson_data)
         await db.user_levels.update_one(
             {"_id": user_level_doc["_id"]},
             {"$set": {f"lessons.{module_id_to_use}.audio_urls": tts_audio_urls}}
@@ -105,6 +105,15 @@ async def generate_lesson(request: Request, module_id: str = None):
     lesson_data["user_id"] = str(user["_id"])
     lesson_data["level"] = user["level"]
     lesson_data["module_id"] = module_id_to_use
+
+    # Create content field from explanation and examples for backward compatibility
+    content_parts = []
+    if lesson_data.get("explanation"):
+        content_parts.append(lesson_data["explanation"])
+    if lesson_data.get("examples"):
+        content_parts.append("Examples:")
+        content_parts.extend(lesson_data["examples"])
+    lesson_data["content"] = "\n\n".join(content_parts)
 
     # Ensure all required fields are present
     required_fields = ["title", "content", "activities", "created_at", "is_completed"]
@@ -154,6 +163,16 @@ async def get_user_lessons(request: Request, limit: int = 10, module_id: str = N
             lesson_data["level"] = user["level"]
             lesson_data["module_id"] = module_id
             
+            # Create content field from explanation and examples if missing
+            if "content" not in lesson_data:
+                content_parts = []
+                if lesson_data.get("explanation"):
+                    content_parts.append(lesson_data["explanation"])
+                if lesson_data.get("examples"):
+                    content_parts.append("Examples:")
+                    content_parts.extend(lesson_data["examples"])
+                lesson_data["content"] = "\n\n".join(content_parts)
+            
             # Ensure all required fields are present
             required_fields = ["title", "content", "activities", "created_at", "is_completed"]
             for field in required_fields:
@@ -170,6 +189,16 @@ async def get_user_lessons(request: Request, limit: int = 10, module_id: str = N
             lesson_data["user_id"] = str(user["_id"])
             lesson_data["level"] = user["level"]
             lesson_data["module_id"] = module_id_key
+            
+            # Create content field from explanation and examples if missing
+            if "content" not in lesson_data:
+                content_parts = []
+                if lesson_data.get("explanation"):
+                    content_parts.append(lesson_data["explanation"])
+                if lesson_data.get("examples"):
+                    content_parts.append("Examples:")
+                    content_parts.extend(lesson_data["examples"])
+                lesson_data["content"] = "\n\n".join(content_parts)
             
             # Ensure all required fields are present
             required_fields = ["title", "content", "activities", "created_at", "is_completed"]
@@ -224,14 +253,30 @@ async def get_lesson(lesson_id: str, request: Request):
     lesson_data["level"] = level
     lesson_data["module_id"] = module_id
 
+    # Create content field from explanation and examples if missing
+    if "content" not in lesson_data:
+        content_parts = []
+        if lesson_data.get("explanation"):
+            content_parts.append(lesson_data["explanation"])
+        if lesson_data.get("examples"):
+            content_parts.append("Examples:")
+            content_parts.extend(lesson_data["examples"])
+        lesson_data["content"] = "\n\n".join(content_parts)
+
     return Lesson(**lesson_data)
 
 async def _check_level_progression(db, user, current_level: str) -> Dict[str, Any]:
     """Check if user should advance to next level and handle progression"""
 
-    # Define level progression order and completion thresholds
+    # Define level progression order
     level_order = ["beginner", "intermediate", "advanced"]
-    completion_threshold = 0.8  # 80% of lessons must be completed
+
+    # Define required topics for each level
+    curriculum_requirements = {
+        "beginner": ["nouns_basics", "pronouns_basics", "present_simple", "numbers_time"],
+        "intermediate": ["past_tenses", "future_plans", "giving_directions", "food_and_restaurants", "travel"],
+        "advanced": ["idioms", "formal_business_english", "debate_topics", "literary_analysis", "passive_voice"]
+    }
 
     # Get current level document
     user_level_doc = await db.user_levels.find_one({
@@ -243,16 +288,22 @@ async def _check_level_progression(db, user, current_level: str) -> Dict[str, An
         return None
 
     lessons = user_level_doc.get("lessons", {})
-    total_lessons = len(lessons)
-    completed_lessons = sum(1 for lesson in lessons.values() if lesson.get("is_completed", False))
 
-    if total_lessons == 0:
+    # Get required topics for current level
+    required_topics = curriculum_requirements.get(current_level, [])
+    if not required_topics:
         return None
 
-    completion_rate = completed_lessons / total_lessons
+    # Check if all required topics are completed
+    completed_required_topics = 0
+    for topic in required_topics:
+        if topic in lessons and lessons[topic].get("is_completed", False):
+            completed_required_topics += 1
 
-    # Check if user has completed enough lessons to advance
-    if completion_rate >= completion_threshold:
+    all_topics_completed = completed_required_topics == len(required_topics)
+
+    # Check if user has completed all required topics
+    if all_topics_completed:
         current_level_index = level_order.index(current_level) if current_level in level_order else -1
 
         if current_level_index >= 0 and current_level_index < len(level_order) - 1:
@@ -273,20 +324,20 @@ async def _check_level_progression(db, user, current_level: str) -> Dict[str, An
             # Update user's current level
             await db.users.update_one(
                 {"_id": user["_id"]},
-                {"$set": {"current_level": next_level}}
+                {"$set": {"level": next_level}}
             )
 
             return {
                 "level_advanced": True,
                 "new_level": next_level,
-                "message": f"Congratulations! You've advanced to {next_level.capitalize()} level!"
+                "message": f"Congratulations! You've completed all {current_level} topics and advanced to {next_level.capitalize()} level!"
             }
 
         elif current_level == "advanced":
             # User completed the final level - redirect to dashboard
             await db.users.update_one(
                 {"_id": user["_id"]},
-                {"$set": {"current_level": "completed"}}
+                {"$set": {"level": "completed"}}
             )
 
             return {
@@ -429,8 +480,7 @@ async def validate_activity(request: Request, data: dict):
 
         return {
             "is_valid": result["is_valid"],
-            "feedback": result["feedback"],
-            "updated_progress": result["updated_progress"]
+            "feedback": result["feedback"]
         }
     except Exception as e:
         print(f"Activity validation failed: {e}")

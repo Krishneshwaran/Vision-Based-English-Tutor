@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { User, Lesson, Progress } from '../types';
+import { User, Lesson, Progress, UserProfile } from '../types';
 
 const API_BASE_URL = 'http://localhost:8000';
 
@@ -44,6 +44,11 @@ export const authAPI = {
 
   getCurrentUser: async (): Promise<User> => {
     const response = await api.get('/auth/me');
+    return response.data;
+  },
+
+  getUserProfile: async (): Promise<UserProfile> => {
+    const response = await api.get('/auth/profile');
     return response.data;
   },
 };

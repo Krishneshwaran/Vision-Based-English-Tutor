@@ -2,7 +2,14 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import { User, AuthContextType } from '../types';
 import { authAPI } from '../services/api';
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const AuthContext = createContext<AuthContextType | undefined>({
+  user: null,
+  token: null,
+  login: () => {},
+  logout: () => {},
+  refreshUser: async () => {},
+  isAuthenticated: false,
+});
 
 export const useAuth = () => {
   const context = useContext(AuthContext);

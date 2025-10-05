@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard'
 import Roadmap from './pages/Roadmap'
 import Lesson from './pages/Lesson'
 import Progress from './pages/Progress'
+import Profile from './pages/Profile'
 import ProtectedRoute from './components/ProtectedRoute'
 import './App.css'
 
@@ -44,6 +45,11 @@ function App() {
           <Route path="/progress" element={
             <ProtectedRoute>
               <Progress />
+            </ProtectedRoute>
+          } />
+          <Route path="/profile" element={
+            <ProtectedRoute>
+              <Profile />
             </ProtectedRoute>
           } />
           <Route path="/" element={<Login />} />

@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { lessonsAPI, progressAPI } from '../services/api';
 import toast from 'react-hot-toast';
-import { BookOpen, TrendingUp, Target, Play, CheckCircle } from 'lucide-react';
+import { BookOpen, TrendingUp, Target, Play, CheckCircle, User } from 'lucide-react';
 import { Lesson } from '../types';
 
 const Dashboard: React.FC = () => {
@@ -75,6 +75,13 @@ const Dashboard: React.FC = () => {
               >
                 <TrendingUp className="h-4 w-4 mr-2" />
                 Progress
+              </button>
+              <button
+                onClick={() => navigate('/profile')}
+                className="btn-secondary"
+              >
+                <User className="h-4 w-4 mr-2" />
+                Profile
               </button>
               <button
                 onClick={handleLogout}

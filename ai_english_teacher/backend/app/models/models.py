@@ -90,10 +90,16 @@ class Lesson(BaseModel):
     user_id: str
     level: str
     title: str  # Changed from topic to match AI service output
-    content: Dict[str, Any]  # Store lesson content including TTS data
+    content: str  # Concatenated lesson content as string
+    definition: Optional[str] = None  # Curriculum lesson definition
+    explanation: Optional[str] = None  # Detailed explanation
+    examples: Optional[List[str]] = None  # Example sentences/phrases
+    usage_patterns: Optional[List[str]] = None  # Common usage patterns
     activities: List[Dict[str, Any]]  # Unique activities for this user
     created_at: datetime = Field(default_factory=datetime.utcnow)
     is_completed: bool = False
+    module_id: Optional[str] = None  # Curriculum module ID
+    order: Optional[int] = None  # Module order
     audio_urls: Optional[Dict[str, Any]] = {}
 
     model_config = {
