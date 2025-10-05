@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { ArrowLeft, Play, Volume2, CheckCircle, X } from 'lucide-react';
 import { Lesson as LessonType, Activity } from '../types';
 import VoiceInput from '../components/VoiceInput';
+import LessonConfirmation from './LessonConfirmation';
 
 const Lesson: React.FC = () => {
   const { logout, refreshUser } = useAuth();
@@ -18,6 +19,8 @@ const Lesson: React.FC = () => {
   const [activityInput, setActivityInput] = useState('');
   const [activityFeedback, setActivityFeedback] = useState<{isCorrect: boolean; message: string} | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const handleLogout = () => {
     logout();
@@ -39,47 +42,88 @@ const Lesson: React.FC = () => {
       const lessonData = await lessonsAPI.getLesson(lessonId!);
       setLesson(lessonData);
 
-      // Restore completed activities and user inputs
-      const completedActivityIds: string[] = [];
-      lessonData.activities.forEach((activity: Activity) => {
-        if (activity.is_completed) {
-          completedActivityIds.push(activity.id);
-        }
-        // Restore user input if it exists
-        if (activity.user_input) {
-          // If this is the first incomplete activity, set it as current and restore input
-          if (!activity.is_completed && currentActivity === null) {
-            setCurrentActivity(activity);
-            setActivityInput(activity.user_input);
-            // Restore feedback if it exists
-            if (activity.validation_result) {
-              setActivityFeedback({
-                isCorrect: activity.validation_result.is_valid,
-                message: activity.validation_result.feedback
-              });
-            }
-          }
-        }
-      });
-
-      setCompletedActivities(completedActivityIds);
-
-      // If no current activity set, start with first incomplete activity
-      if (!currentActivity && lessonData.activities.length > 0) {
-        const firstIncomplete = lessonData.activities.find((activity: Activity) => !activity.is_completed);
-        if (firstIncomplete) {
-          setCurrentActivity(firstIncomplete);
-        } else {
-          // All activities completed, start with first activity
-          setCurrentActivity(lessonData.activities[0]);
-        }
+      // Check if lesson is confirmed
+      if (!lessonData.is_confirmed) {
+        setShowConfirmation(true);
+        setIsLoading(false);
+        return;
       }
+
+      // Lesson is confirmed, proceed with normal loading
+      loadLessonContent(lessonData);
     } catch (error) {
       console.error('Error loading lesson:', error);
       toast.error('Failed to load lesson');
     } finally {
-      setIsLoading(false);
+      if (!showConfirmation) {
+        setIsLoading(false);
+      }
     }
+  };
+
+  const loadLessonContent = (lessonData: LessonType) => {
+    // Restore completed activities and user inputs
+    const completedActivityIds: string[] = [];
+    lessonData.activities.forEach((activity: Activity) => {
+      if (activity.is_completed) {
+        completedActivityIds.push(activity.id);
+      }
+      // Restore user input if it exists
+      if (activity.user_input) {
+        // If this is the first incomplete activity, set it as current and restore input
+        if (!activity.is_completed && currentActivity === null) {
+          setCurrentActivity(activity);
+          setActivityInput(activity.user_input);
+          // Restore feedback if it exists
+          if (activity.validation_result) {
+            setActivityFeedback({
+              isCorrect: activity.validation_result.is_valid,
+              message: activity.validation_result.feedback
+            });
+          }
+        }
+      }
+    });
+
+    setCompletedActivities(completedActivityIds);
+
+    // If no current activity set, start with first incomplete activity
+    if (!currentActivity && lessonData.activities.length > 0) {
+      const firstIncomplete = lessonData.activities.find((activity: Activity) => !activity.is_completed);
+      if (firstIncomplete) {
+        setCurrentActivity(firstIncomplete);
+      } else {
+        // All activities completed, start with first activity
+        setCurrentActivity(lessonData.activities[0]);
+      }
+    }
+  };
+
+  const handleConfirmLesson = async () => {
+    if (!lessonId || !lesson) return;
+
+    setIsConfirming(true);
+    try {
+      await lessonsAPI.confirmLesson(lessonId);
+      setShowConfirmation(false);
+      // Reload lesson data to get updated confirmation status
+      const updatedLessonData = await lessonsAPI.getLesson(lessonId);
+      setLesson(updatedLessonData);
+      // Now load the lesson content
+      loadLessonContent(updatedLessonData);
+      setIsLoading(false);
+      toast.success('Lesson confirmed! Let\'s start learning!');
+    } catch (error) {
+      console.error('Error confirming lesson:', error);
+      toast.error('Failed to confirm lesson');
+    } finally {
+      setIsConfirming(false);
+    }
+  };
+
+  const handleCancelConfirmation = () => {
+    setShowConfirmation(false);
+    navigate('/roadmap');
   };
 
   const playAudio = (audioUrl: string) => {
@@ -204,6 +248,16 @@ const Lesson: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Confirmation Dialog */}
+      {showConfirmation && lesson?.confirmation_content && (
+        <LessonConfirmation
+          confirmationContent={lesson.confirmation_content}
+          onConfirm={handleConfirmLesson}
+          onCancel={handleCancelConfirmation}
+          isLoading={isConfirming}
+        />
+      )}
+
       {/* Header */}
       <header className="bg-white shadow-sm border-b border-gray-200">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -236,10 +290,10 @@ const Lesson: React.FC = () => {
                 onClick={() => {
                   // Play all available audio in sequence
                   const audioPromises = [];
-                  if (lesson.audio_urls!.explanation) {
+                  if (lesson.audio_urls?.explanation) {
                     audioPromises.push(playAudio(`http://localhost:8000${lesson.audio_urls.explanation}`));
                   }
-                  if (lesson.audio_urls!.examples) {
+                  if (lesson.audio_urls?.examples) {
                     lesson.audio_urls.examples.forEach((audioUrl, index) => {
                       setTimeout(() => playAudio(`http://localhost:8000${audioUrl}`), (audioPromises.length + index) * 3000);
                     });
@@ -265,15 +319,18 @@ const Lesson: React.FC = () => {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-lg font-medium text-gray-900">Explanation</h3>
-                  {lesson.audio_urls?.explanation && (
-                    <button
-                      onClick={() => playAudio(`http://localhost:8000${lesson.audio_urls!.explanation}`)}
-                      className="flex items-center px-3 py-1 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-colors"
-                    >
-                      <Volume2 className="h-4 w-4 mr-1" />
-                      Listen
-                    </button>
-                  )}
+                  {(() => {
+                    const explanationUrl = lesson.audio_urls?.explanation;
+                    return explanationUrl ? (
+                      <button
+                        onClick={() => playAudio(`http://localhost:8000${explanationUrl}`)}
+                        className="flex items-center px-3 py-1 bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 transition-colors"
+                      >
+                        <Volume2 className="h-4 w-4 mr-1" />
+                        Listen
+                      </button>
+                    ) : null;
+                  })()}
                 </div>
                 <p className="text-gray-700 whitespace-pre-line">{lesson.explanation}</p>
               </div>

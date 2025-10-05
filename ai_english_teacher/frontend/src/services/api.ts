@@ -87,6 +87,16 @@ export const lessonsAPI = {
     });
     return response.data;
   },
+
+  getLessonConfirmation: async (lessonId: string) => {
+    const response = await api.get(`/lessons/${lessonId}/confirmation`);
+    return response.data;
+  },
+
+  confirmLesson: async (lessonId: string) => {
+    const response = await api.post(`/lessons/${lessonId}/confirmation`);
+    return response.data;
+  },
 };
 
 export const progressAPI = {

@@ -29,6 +29,8 @@ export interface Lesson {
     dialogue?: string;
     examples?: string[];
   };
+  is_confirmed?: boolean;
+  confirmation_content?: ConfirmationContent;
 }
 
 export interface Activity {
@@ -85,17 +87,12 @@ export interface AuthContextType {
   isAuthenticated: boolean;
 }
 
-export interface ActivityDetail {
-  index: number;
-  title: string;
-  type: string;
-  is_completed: boolean;
-  user_input?: string;
-  validation_result?: {
-    is_valid: boolean;
-    feedback: string;
-    validated_at: string;
-  };
+export interface ConfirmationContent {
+  topic_overview: string;
+  learning_objectives: string[];
+  benefits: string[];
+  estimated_time: string;
+  difficulty_level: string;
 }
 
 export interface LessonDetail {

@@ -123,7 +123,13 @@ async def generate_lesson(request: Request, module_id: str = None):
             raise HTTPException(status_code=500, detail=f"Missing required field: {field}")
 
     lesson_obj = Lesson(**lesson_data)
-    return lesson_obj
+    
+    # Add confirmation fields to response
+    response_data = lesson_obj.dict()
+    response_data["is_confirmed"] = lesson_data.get("is_confirmed", False)
+    response_data["confirmation_content"] = lesson_data.get("confirmation_content", {})
+    
+    return response_data
 
 @router.get("/")
 async def get_user_lessons(request: Request, limit: int = 10, module_id: str = None):
@@ -175,12 +181,22 @@ async def get_user_lessons(request: Request, limit: int = 10, module_id: str = N
             
             # Ensure all required fields are present
             required_fields = ["title", "content", "activities", "created_at", "is_completed"]
+            missing_fields = []
             for field in required_fields:
                 if field not in lesson_data:
-                    print(f"Missing required field: {field} in stored lesson, keys: {list(lesson_data.keys())}")
-                    continue  # Skip this lesson instead of failing
+                    missing_fields.append(field)
             
-            lessons.append(Lesson(**lesson_data))
+            if missing_fields:
+                raise HTTPException(status_code=500, detail=f"Lesson data is corrupted - missing fields: {missing_fields}")
+            
+            lesson_obj = Lesson(**lesson_data)
+            
+            # Add confirmation fields to response
+            response_data = lesson_obj.dict()
+            response_data["is_confirmed"] = lesson_data.get("is_confirmed", False)
+            response_data["confirmation_content"] = lesson_data.get("confirmation_content", {})
+            
+            lessons.append(response_data)
     else:
         # Return all lessons
         for module_id_key, stored_lesson_data in user_lessons.items():
@@ -202,12 +218,23 @@ async def get_user_lessons(request: Request, limit: int = 10, module_id: str = N
             
             # Ensure all required fields are present
             required_fields = ["title", "content", "activities", "created_at", "is_completed"]
+            missing_fields = []
             for field in required_fields:
                 if field not in lesson_data:
-                    print(f"Missing required field: {field} in stored lesson {module_id_key}, keys: {list(lesson_data.keys())}")
-                    continue  # Skip this lesson instead of failing
+                    missing_fields.append(field)
             
-            lessons.append(Lesson(**lesson_data))
+            if missing_fields:
+                print(f"Skipping lesson {module_id_key} due to missing fields: {missing_fields}")
+                continue  # Skip this lesson instead of failing
+            
+            lesson_obj = Lesson(**lesson_data)
+            
+            # Add confirmation fields to response
+            response_data = lesson_obj.dict()
+            response_data["is_confirmed"] = lesson_data.get("is_confirmed", False)
+            response_data["confirmation_content"] = lesson_data.get("confirmation_content", {})
+            
+            lessons.append(response_data)
 
     # Sort by creation date and limit
     lessons.sort(key=lambda x: x.created_at, reverse=True)
@@ -263,7 +290,14 @@ async def get_lesson(lesson_id: str, request: Request):
             content_parts.extend(lesson_data["examples"])
         lesson_data["content"] = "\n\n".join(content_parts)
 
-    return Lesson(**lesson_data)
+    lesson_obj = Lesson(**lesson_data)
+    
+    # Add confirmation fields to response
+    response_data = lesson_obj.dict()
+    response_data["is_confirmed"] = lesson_data.get("is_confirmed", False)
+    response_data["confirmation_content"] = lesson_data.get("confirmation_content", {})
+    
+    return response_data
 
 async def _check_level_progression(db, user, current_level: str) -> Dict[str, Any]:
     """Check if user should advance to next level and handle progression"""
@@ -485,3 +519,97 @@ async def validate_activity(request: Request, data: dict):
     except Exception as e:
         print(f"Activity validation failed: {e}")
         raise HTTPException(status_code=500, detail="Failed to validate activity")
+
+@router.get("/{lesson_id}/confirmation")
+async def get_lesson_confirmation(lesson_id: str, request: Request):
+    """Get confirmation status for a lesson"""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Invalid authorization header")
+
+    token = auth_header.split(" ")[1]
+    payload = verify_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    db = await get_database()
+    user = await db.users.find_one({"email": payload["sub"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Parse lesson_id to extract level and module_id
+    parts = lesson_id.split('_', 1)
+    if len(parts) != 2:
+        raise HTTPException(status_code=400, detail="Invalid lesson ID format")
+
+    level, module_id = parts
+
+    # Get UserLevel document
+    user_level_doc = await db.user_levels.find_one({
+        "user_id": str(user["_id"]),
+        "level": level
+    })
+
+    if not user_level_doc or module_id not in user_level_doc.get("lessons", {}):
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    lesson_data = user_level_doc["lessons"][module_id]
+    is_confirmed = lesson_data.get("is_confirmed", False)
+    confirmation_content = lesson_data.get("confirmation_content", {})
+
+    return {
+        "lesson_id": lesson_id,
+        "is_confirmed": is_confirmed,
+        "confirmation_content": confirmation_content
+    }
+
+@router.post("/{lesson_id}/confirmation")
+async def confirm_lesson(lesson_id: str, request: Request):
+    """Mark a lesson as confirmed by the user"""
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Invalid authorization header")
+
+    token = auth_header.split(" ")[1]
+    payload = verify_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    db = await get_database()
+    user = await db.users.find_one({"email": payload["sub"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Parse lesson_id to extract level and module_id
+    parts = lesson_id.split('_', 1)
+    if len(parts) != 2:
+        raise HTTPException(status_code=400, detail="Invalid lesson ID format")
+
+    level, module_id = parts
+
+    # Get UserLevel document
+    user_level_doc = await db.user_levels.find_one({
+        "user_id": str(user["_id"]),
+        "level": level
+    })
+
+    if not user_level_doc or module_id not in user_level_doc.get("lessons", {}):
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    # Mark lesson as confirmed
+    await db.user_levels.update_one(
+        {"_id": user_level_doc["_id"]},
+        {
+            "$set": {
+                f"lessons.{module_id}.is_confirmed": True,
+                f"lessons.{module_id}.confirmed_at": datetime.utcnow(),
+                "updated_at": datetime.utcnow()
+            }
+        }
+    )
+
+    return {
+        "lesson_id": lesson_id,
+        "is_confirmed": True,
+        "message": "Lesson confirmed successfully"
+    }

@@ -286,6 +286,10 @@ class AILessonsService:
                     content_parts.extend(lesson_data["examples"][:3])  # Limit examples in content
                 lesson_data["content"] = "\n\n".join(content_parts)
                 
+                # Generate confirmation content
+                confirmation_content = self.generate_confirmation_content(level, topic, lesson_data)
+                lesson_data["confirmation_content"] = confirmation_content
+                
                 return lesson_data
             else:
                 print(f"No JSON found in lesson response: {content[:500]}")
@@ -317,6 +321,13 @@ class AILessonsService:
             'module_id': topic.lower().replace(' ', '_'),
             'content': f'This lesson covers {topic} for {level} level learners. Practice the concepts through various activities.\n\nExamples:\n- Basic usage of {topic}\n- {topic} in context\n- Advanced application of {topic}'
         }
+
+        # Add confirmation content to fallback lesson
+        lesson_data = self._generate_enhanced_fallback_lesson(level, topic)
+        confirmation_content = self.generate_confirmation_content(level, topic, lesson_data)
+        lesson_data["confirmation_content"] = confirmation_content
+        
+        return lesson_data
 
     def _generate_fallback_activities(self, level: str, topic: str) -> List[Dict[str, Any]]:
         """Generate fallback activities when AI is not available"""
@@ -514,6 +525,93 @@ class AILessonsService:
             'suggestions': result.get('suggestions', []),
             'validation_type': result.get('validation_type', 'basic')
         }
+
+    def generate_confirmation_content(self, level: str, topic: str, lesson_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Generate confirmation content for a lesson (what will be taught and benefits)"""
+        if not self.client:
+            # Fallback confirmation content
+            return {
+                'topic_overview': f'This lesson covers {topic} for {level} level learners.',
+                'learning_objectives': [
+                    f'Understand the basics of {topic}',
+                    f'Practice using {topic} in sentences',
+                    f'Apply {topic} in real conversations'
+                ],
+                'benefits': [
+                    f'Improve your {topic} skills',
+                    'Build confidence in English communication',
+                    'Learn practical English for everyday use'
+                ],
+                'estimated_time': '15-20 minutes',
+                'difficulty_level': level.capitalize()
+            }
+
+        prompt = f"""
+        Based on this lesson data, create engaging confirmation content that tells the user what they will learn and the benefits.
+
+        Lesson Topic: {topic}
+        Level: {level}
+        Title: {lesson_data.get('title', 'Unknown')}
+        Definition: {lesson_data.get('definition', 'Unknown')}
+        Explanation: {lesson_data.get('explanation', 'Unknown')[:200]}...
+
+        Generate confirmation content that includes:
+        1. A brief overview of what will be taught (2-3 sentences)
+        2. 3-4 specific learning objectives
+        3. 3-4 key benefits of completing this lesson
+        4. Estimated completion time
+        5. Difficulty level confirmation
+
+        Make it encouraging and motivating. Focus on practical benefits for real-life English usage.
+
+        Return ONLY a JSON object with this exact format:
+        {{
+        "topic_overview": "Brief overview text",
+        "learning_objectives": ["objective1", "objective2", "objective3"],
+        "benefits": ["benefit1", "benefit2", "benefit3"],
+        "estimated_time": "15-20 minutes",
+        "difficulty_level": "{level.capitalize()}"
+        }}
+        """
+
+        try:
+            response = self._make_ai_request(
+                messages=[{'role': 'user', 'content': prompt}],
+                temperature=0.6,
+                max_tokens=800
+            )
+
+            content = response.choices[0].message.content.strip()
+            print(f"AI Confirmation Response: {content[:200]}...")  # Debug log
+
+            # Try to extract JSON from response
+            import re
+            json_match = re.search(r'\{.*\}', content, re.DOTALL)
+            if json_match:
+                result = json.loads(json_match.group())
+                return result
+            else:
+                print(f"No JSON found in confirmation response: {content}")
+                raise ValueError("No JSON found in AI confirmation response")
+
+        except Exception as e:
+            print(f"AI confirmation generation failed: {e}")
+            # Return fallback content
+            return {
+                'topic_overview': f'This lesson covers {topic} for {level} level learners.',
+                'learning_objectives': [
+                    f'Understand the basics of {topic}',
+                    f'Practice using {topic} in sentences',
+                    f'Apply {topic} in real conversations'
+                ],
+                'benefits': [
+                    f'Improve your {topic} skills',
+                    'Build confidence in English communication',
+                    'Learn practical English for everyday use'
+                ],
+                'estimated_time': '15-20 minutes',
+                'difficulty_level': level.capitalize()
+            }
 
 
 # Create a singleton instance for import
