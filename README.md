@@ -1,20 +1,6 @@
-<p align="center">
-  <img src="https://via.placeholder.com/1000x250?text=AI+Tutor+%7C+Face+Recognition+Powered+English+Learning" alt="AI Tutor Banner"/>
-</p>
-
----
-
 # 🧠 AI Tutor – Face Recognition Powered Learning Platform
 
 AI Tutor is an intelligent learning assistant that uses **real-time face recognition** to provide a **personalized English learning experience** — from **absolute beginner** to **fluent speaker**.
-
----
-
-## 🎬 Demo
-
-<p align="center">
-  <img src="https://via.placeholder.com/800x450.gif?text=Face+Recognition+Demo" alt="Face Recognition GIF Demo"/>
-</p>
 
 ---
 
@@ -123,29 +109,8 @@ npm run dev
 
 ---
 
-## 👨‍💻 Author & Credits
+## 👨‍💻 Author
 
-Developed by **Your Name / Team Name**
+Developed by **[Krishneshwaran](https://github.com/Krishneshwaran)**.
 
-If you’d like to contribute or extend features — feel free to fork & send PRs!
-
----
-
-```
-
----
-
-### ✅ What I Need From You to Finalize
-
-- Send **your project banner (1000x250 JPG/PNG)**  
-- Send **a short recording (GIF or MP4) of face detection in action**  
-
-→ If you provide them, I’ll **embed them properly** and **finalize the README**!
-
-Want me to **auto-generate a banner for you now**? If yes — give me:
-
-1. **Color theme (Dark / Light / Gradient / Specific colors)**
-2. **Logo text (AI Tutor? or something else?)**
-3. **Any icons? (📚🤖🧠👩‍🏫 etc.)**
-
-I’ll generate it instantly!
+If you'd like to contribute or extend features, feel free to fork and send a PR!
